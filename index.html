@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WOLFFY Mobile HW: Blinding Lights (A2)</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Outfit:wght@300;400;600;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        synth: {
+                            bg: '#10002b',       
+                            dark: '#240046',     
+                            panel: '#3c096c',    
+                            pink: '#ff007f',     
+                            red: '#ff003c',      
+                            blue: '#00f3ff',     
+                            gold: '#facc15'      
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        display: ['Orbitron', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Base & Resets */
+        body {
+            background-color: #10002b;
+            background-image: 
+                linear-gradient(rgba(255, 0, 127, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 0, 127, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #fdfdfd;
+            font-family: 'Outfit', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        /* Mobile Wrapper Simulator */
+        .mobile-wrapper {
+            width: 100%;
+            max-width: 430px;
+            height: 100vh;
+            max-height: 100vh;
+            background-color: #10002b;
+            position: relative;
+            overflow-x: hidden;
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+        
+        @media (min-width: 640px) {
+            .mobile-wrapper {
+                height: 90vh;
+                border-radius: 40px;
+                border: 8px solid #240046;
+                box-shadow: 0 25px 50px -12px rgba(255, 0, 127, 0.2), inset 0 0 0 4px #000;
+            }
+        }
+
+        /* Custom Scrollbar */
+        .mobile-wrapper::-webkit-scrollbar { width: 4px; }
+        .mobile-wrapper::-webkit-scrollbar-track { background: #000; }
+        .mobile-wrapper::-webkit-scrollbar-thumb { background: #ff007f; border-radius: 10px; }
+
+        /* Card styles */
+        .question-card {
+            background-color: #240046;
+            border: 1px solid #3c096c;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .question-card.active {
+            border-color: #ff007f;
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.2);
+        }
+
+        .option-btn {
+            transition: all 0.2s;
+            border-left: 4px solid transparent;
+            background-color: #10002b;
+        }
+        .option-btn:hover:not(:disabled) {
+            background: rgba(255, 0, 127, 0.1);
+            border-left-color: #ff007f;
+            transform: translateX(4px);
+        }
+        .option-btn.correct { background-color: #00f3ff !important; color: #000 !important; border-left-color: #000 !important; font-weight: bold; box-shadow: 0 0 10px rgba(0,243,255,0.5);}
+        .option-btn.wrong { background-color: #ff007f !important; color: white !important; border-left-color: #000 !important; font-weight: bold; box-shadow: 0 0 10px rgba(255,0,127,0.5);}
+        .option-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; border-color: #ff003c !important;}
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(3px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-5px, 0, 0); }
+            40%, 60% { transform: translate3d(5px, 0, 0); }
+        }
+
+        .confetti { position: absolute; width: 6px; height: 6px; opacity: 0; z-index: 100; border-radius: 50%; box-shadow: 0 0 8px currentColor;}
+        @keyframes fall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+        }
+
+        .progress-point { transition: all 0.3s; }
+        .progress-point.filled { background-color: #ff007f; box-shadow: 0 0 8px #ff007f; border-color: #ff007f; }
+
+        /* Vinyl Spin */
+        .vinyl-spin { animation: spin 4s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div class="mobile-wrapper" id="app-container">
+        
+        <!-- Sticky Header with Progress -->
+        <header class="sticky top-0 z-50 bg-[#10002b]/95 backdrop-blur-md border-b border-[#3c096c] px-6 pt-5 pb-3 shadow-[0_5px_15px_rgba(0,0,0,0.5)]">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h1 class="font-display font-black text-synth-pink tracking-widest text-lg uppercase">WOLFFY <span class="text-white">A2</span></h1>
+                    <p class="font-mono text-[10px] text-gray-400 uppercase tracking-widest font-bold">HW TAPE • THE WEEKND</p>
+                </div>
+                <div class="text-right bg-[#240046] px-3 py-1 rounded border border-[#3c096c]">
+                    <span id="score-counter" class="font-mono text-xs font-bold text-synth-blue tracking-widest">0/15 HITS</span>
+                </div>
+            </div>
+            <!-- Visual Progress Dots -->
+            <div class="flex justify-between gap-1 mb-1" id="progress-container">
+                <!-- Dots injected via JS -->
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="p-4 pb-32 space-y-6">
+            
+            <!-- Intro Data Disc -->
+            <div class="bg-[#240046] p-5 rounded-xl shadow-[0_0_20px_rgba(255,0,127,0.1)] border border-[#3c096c] relative overflow-hidden flex flex-col items-center text-center">
+                <div class="absolute w-32 h-32 bg-synth-pink/20 rounded-full blur-2xl top-0 left-0"></div>
+                <div class="w-24 h-24 rounded-full border-4 border-synth-pink border-t-transparent animate-spin mb-4 shadow-[0_0_15px_rgba(255,0,127,0.4)] flex items-center justify-center z-10">
+                    <div class="w-20 h-20 rounded-full overflow-hidden vinyl-spin border-2 border-black" style="animation-duration: 3s;">
+                        <img src="https://upload.wikimedia.org/wikipedia/en/c/c1/The_Weeknd_-_After_Hours.png" class="w-full h-full object-cover opacity-90">
+                    </div>
+                </div>
+
+                <div class="w-full bg-[#10002b] mt-2 p-3 text-center border border-[#3c096c] rounded z-10">
+                    <h2 class="font-display font-black text-white text-xl uppercase leading-none tracking-wide">Neon Quiz</h2>
+                    <p class="font-mono text-[10px] font-bold text-synth-blue mt-1 uppercase tracking-widest">Present Continuous</p>
+                </div>
+            </div>
+
+            <!-- Quiz Questions Container -->
+            <div id="quiz-container" class="space-y-6 relative z-10">
+                <!-- Questions will be injected here -->
+            </div>
+
+        </main>
+
+        <!-- Fixed Submit Button Footer -->
+        <div class="sticky bottom-0 left-0 w-full bg-gradient-to-t from-[#10002b] via-[#10002b] to-transparent pt-12 pb-6 px-6 z-50">
+            <button id="submit-btn" onclick="checkAllAndSubmit()" class="w-full bg-synth-pink text-white font-display font-black text-xl tracking-widest uppercase py-4 rounded-full shadow-[0_0_20px_rgba(255,0,127,0.4)] transition-all active:scale-95 flex items-center justify-center gap-3 border-2 border-transparent hover:bg-white hover:text-black">
+                <i class="fa-solid fa-bolt"></i>
+                SYNC DATA
+            </button>
+        </div>
+
+        <!-- Success Overlay -->
+        <div id="success-overlay" class="fixed inset-0 bg-[#10002b]/95 z-[100] flex-col items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300 hidden backdrop-blur-md">
+            <div class="w-24 h-24 bg-[#240046] border-4 border-synth-blue rounded-full flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(0,243,255,0.5)] transform scale-50 transition-transform duration-500" id="success-badge">
+                <i class="fa-solid fa-car text-4xl text-synth-blue"></i>
+            </div>
+            <h1 class="font-display font-black text-4xl text-white mb-2 text-center uppercase tracking-widest">FULL SPEED!</h1>
+            <div class="bg-[#240046] border border-synth-blue px-6 py-2 rounded mb-6 mt-4 shadow-lg">
+                <div class="font-mono text-synth-blue text-2xl font-bold tracking-widest" id="final-score">SCORE: 15/15</div>
+            </div>
+            <p class="font-sans text-gray-400 text-sm mb-10 text-center max-w-[280px]">You mastered the Present Continuous. The teacher is very proud of your progress!</p>
+            <button onclick="location.reload()" class="bg-transparent border-2 border-synth-pink text-synth-pink font-display font-bold px-10 py-4 rounded-full uppercase text-sm tracking-widest hover:bg-synth-pink hover:text-white transition-colors shadow-[0_0_15px_rgba(255,0,127,0.3)]">REDO CHALLENGE</button>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script>
+        const quizData = [
+            { q: "1. 'I ______ blinding lights right now.'", a: ["am seeing", "see", "sees"], c: 0 },
+            { q: "2. 'Look! He ______ very fast.'", a: ["drives", "is driving", "drive"], c: 1 },
+            { q: "3. 'We ______ television every day.'", a: ["are watching", "watches", "watch"], c: 2 },
+            { q: "4. What does 'Blind' mean?", a: ["Unable to hear.", "Unable to see.", "To move fast."], c: 1 },
+            { q: "5. We use the Present Continuous for actions happening...", a: ["In the past", "Every day", "Right now"], c: 2 },
+            { q: "6. 'I am ______ in the night.'", a: ["drowning", "drowing", "drownning"], c: 0 },
+            { q: "7. 'They ______ to the radio right now.'", a: ["listen", "is listening", "are listening"], c: 2 },
+            { q: "8. 'Empty' means...", a: ["Containing nothing.", "Full of people.", "Very loud."], c: 0 },
+            { q: "9. 'She ______ a book at the moment.'", a: ["read", "is reading", "are reading"], c: 1 },
+            { q: "10. What do you need to form the Present Continuous?", a: ["To Be + Verb-ING", "Can + Verb", "Will + Verb"], c: 0 },
+            { q: "11. 'I ______ a lonely road.' (Routine)", a: ["am walking", "walk", "walks"], c: 1 },
+            { q: "12. What does 'Trust' mean?", a: ["To run away.", "To believe someone is honest.", "To sleep deeply."], c: 1 },
+            { q: "13. Short answer for 'Are you driving?'", a: ["Yes, I am.", "Yes, I do.", "Yes, I drive."], c: 0 },
+            { q: "14. 'He ______ not sleeping.'", a: ["am", "are", "is"], c: 2 },
+            { q: "15. What is the video for 'Blinding Lights' mostly about?", a: ["Driving fast at night.", "A calm day at the beach.", "Studying in a library."], c: 0 }
+        ];
+
+        let userAnswers = Array(15).fill(null);
+        let solvedCount = 0;
+
+        function initQuiz() {
+            const container = document.getElementById('quiz-container');
+            const progress = document.getElementById('progress-container');
+            
+            quizData.forEach((item, idx) => {
+                // Create Progress Dot
+                const dot = document.createElement('div');
+                dot.className = `h-1.5 flex-1 bg-[#10002b] rounded-full progress-point dot-${idx}`;
+                progress.appendChild(dot);
+
+                // Create Card
+                const card = document.createElement('div');
+                card.className = `question-card rounded-xl p-5 shadow-lg q-card-${idx}`;
+                card.innerHTML = `
+                    <p class="font-sans text-lg font-bold mb-4 tracking-wide text-white leading-snug">${item.q}</p>
+                    <div class="grid grid-cols-1 gap-2 font-mono font-bold text-xs uppercase">
+                        ${item.a.map((opt, oIdx) => `
+                            <button class="option-btn border border-[#3c096c] text-gray-300 py-3.5 px-4 rounded-lg text-left flex items-center justify-between group btn-${idx}-${oIdx}" onclick="answer(${idx}, ${oIdx})">
+                                <span>${opt}</span>
+                                <div class="w-4 h-4 rounded-full border border-[#5a189a] group-hover:border-synth-pink transition-colors flex items-center justify-center text-[10px]"></div>
+                            </button>
+                        `).join('')}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function answer(qIdx, oIdx) {
+            if (userAnswers[qIdx] !== null) return; // Locked once answered
+
+            const correct = quizData[qIdx].c;
+            const btn = document.querySelector(`.btn-${qIdx}-${oIdx}`);
+            const card = document.querySelector(`.q-card-${qIdx}`);
+            const dot = document.querySelector(`.dot-${qIdx}`);
+            const allBtnsInCard = card.querySelectorAll('.option-btn');
+
+            // Disable all buttons in this card
+            allBtnsInCard.forEach(b => b.disabled = true);
+
+            if (oIdx === correct) {
+                // Correct
+                btn.classList.add('correct');
+                btn.classList.remove('text-gray-300', 'bg-[#10002b]');
+                btn.querySelector('div').innerHTML = '<i class="fa-solid fa-check"></i>';
+                btn.querySelector('div').className = 'w-4 h-4 flex items-center justify-center text-[10px] border-none text-[#000]';
+                userAnswers[qIdx] = true;
+            } else {
+                // Wrong
+                btn.classList.add('wrong');
+                btn.classList.remove('text-gray-300', 'bg-[#10002b]');
+                btn.querySelector('div').innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                btn.querySelector('div').className = 'w-4 h-4 flex items-center justify-center text-[10px] border-none text-white';
+                
+                // Highlight correct one too
+                const correctBtn = document.querySelector(`.btn-${qIdx}-${correct}`);
+                correctBtn.classList.add('correct');
+                correctBtn.classList.remove('text-gray-300', 'bg-[#10002b]');
+                correctBtn.querySelector('div').innerHTML = '<i class="fa-solid fa-check"></i>';
+                correctBtn.querySelector('div').className = 'w-4 h-4 flex items-center justify-center text-[10px] border-none text-[#000]';
+                
+                card.classList.add('shake');
+                userAnswers[qIdx] = false;
+            }
+
+            dot.classList.add('filled');
+            solvedCount++;
+            updateHeader();
+        }
+
+        function updateHeader() {
+            const scoreLabel = document.getElementById('score-counter');
+            scoreLabel.innerText = `${solvedCount}/15 HITS`;
+            
+            // Visual feedback on header update
+            scoreLabel.classList.add('text-white');
+            scoreLabel.classList.remove('text-synth-blue');
+            setTimeout(() => {
+                scoreLabel.classList.remove('text-white');
+                scoreLabel.classList.add('text-synth-blue');
+            }, 300);
+        }
+
+        function checkAllAndSubmit() {
+            if (solvedCount < 15) {
+                const btn = document.getElementById('submit-btn');
+                btn.classList.add('shake', 'bg-synth-red', 'text-white', 'border-synth-red');
+                btn.classList.remove('bg-transparent', 'text-synth-pink', 'border-transparent');
+                btn.innerHTML = "INCOMPLETE DATA!";
+                setTimeout(() => {
+                    btn.classList.remove('shake', 'bg-synth-red', 'text-white', 'border-synth-red');
+                    btn.classList.add('bg-transparent', 'text-synth-pink', 'border-transparent');
+                    btn.innerHTML = `<i class="fa-solid fa-bolt"></i> SYNC DATA`;
+                }, 1500);
+                return;
+            }
+
+            // Calculate final score
+            const finalCorrect = userAnswers.filter(a => a === true).length;
+            const overlay = document.getElementById('success-overlay');
+            const badge = document.getElementById('success-badge');
+            
+            document.getElementById('final-score').innerText = `SCORE: ${finalCorrect} / 15`;
+            
+            overlay.style.display = 'flex';
+            void overlay.offsetWidth;
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+            
+            setTimeout(() => {
+                badge.classList.remove('scale-50');
+                badge.classList.add('scale-100');
+                shootConfetti();
+            }, 100);
+        }
+
+        function shootConfetti() {
+            const container = document.getElementById('app-container');
+            const colors = ['#ff007f', '#00f3ff', '#facc15'];
+            for(let i=0; i<60; i++) {
+                let c = document.createElement('div');
+                c.className = 'confetti';
+                c.style.color = colors[Math.floor(Math.random()*colors.length)];
+                c.style.backgroundColor = c.style.color;
+                c.style.left = Math.random() * 100 + '%';
+                c.style.animation = `fall ${Math.random()*2+2}s linear forwards`;
+                c.style.animationDelay = Math.random()*0.5+'s';
+                container.appendChild(c);
+                setTimeout(() => c.remove(), 4000);
+            }
+        }
+
+        window.onload = initQuiz;
+    </script>
+</body>
+</html>
